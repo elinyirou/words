@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>咕咕畫畫 - 你畫我猜計時器</title>
+  <title>填字遊戲</title>
   <style>
     :root {
-      --bg: #fdf6ec;
-      --card: #ffffff;
+      --bg: #1e1b2e;
+      --card: #2a2640;
       --primary: #e07a5f;
       --primary-hover: #c96449;
-      --secondary: #3d405b;
+      --accent: #f2cc8f;
       --success: #4a9d7c;
-      --success-hover: #3b8266;
-      --muted: #8d909b;
-      --border: #eadfd1;
       --danger: #d9534f;
+      --text: #f4f1de;
+      --muted: #b0abc2;
+      --border: #3f3a5c;
     }
 
     * {
@@ -27,12 +27,12 @@
 
     body {
       background-color: var(--bg);
-      color: var(--secondary);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 20px;
+      padding: 18px;
     }
 
     .container {
@@ -40,319 +40,326 @@
       max-width: 560px;
       background: var(--card);
       border-radius: 20px;
-      box-shadow: 0 12px 32px rgba(61, 64, 91, 0.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
       border: 1px solid var(--border);
-      padding: 28px;
+      padding: 26px;
       text-align: center;
     }
 
     h1 {
       font-size: 1.9rem;
+      color: var(--accent);
       margin-bottom: 6px;
       letter-spacing: 1px;
     }
 
+    h2 {
+      font-size: 1.35rem;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
     .subtitle {
       color: var(--muted);
-      font-size: 0.95rem;
-      margin-bottom: 24px;
+      font-size: 0.92rem;
+      margin-bottom: 22px;
     }
 
-    .section {
-      display: none;
-    }
+    .section { display: none; }
+    .section.active { display: block; }
 
-    .section.active {
-      display: block;
-    }
-
-    /* 設定頁 */
     .field {
       text-align: left;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     label {
       display: block;
       font-weight: 700;
-      font-size: 0.95rem;
-      margin-bottom: 8px;
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+      color: var(--accent);
     }
 
-    textarea, input[type="number"] {
+    input[type="number"], textarea, select {
       width: 100%;
       border: 1.5px solid var(--border);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 10px 12px;
       font-size: 1rem;
-      color: var(--secondary);
-      background: #fffdf9;
+      color: var(--text);
+      background: #201c33;
       outline: none;
-      transition: border-color 0.2s;
-    }
-
-    textarea:focus, input[type="number"]:focus {
-      border-color: var(--primary);
     }
 
     textarea {
-      height: 180px;
+      height: 130px;
       resize: vertical;
-      line-height: 1.6;
+      line-height: 1.5;
     }
 
     .hint {
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--muted);
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
-    /* 按鈕共用 */
     button {
       border: none;
       border-radius: 12px;
-      padding: 14px 20px;
+      padding: 14px 18px;
       font-size: 1rem;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 0.08s ease, background-color 0.2s ease, opacity 0.2s;
-    }
-
-    button:active {
-      transform: scale(0.97);
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
+      transition: transform 0.08s ease, opacity 0.2s;
       width: 100%;
+      margin-top: 8px;
     }
 
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #373254; color: var(--text); }
 
-    .btn-success {
-      background: var(--success);
-      color: #fff;
-    }
-
-    .btn-success:hover {
-      background: var(--success-hover);
-    }
-
-    .btn-outline {
-      background: #f5efe6;
-      color: var(--secondary);
-    }
-
-    .btn-outline:hover {
-      background: #e9dfd1;
-    }
-
-    /* 遊戲頁 */
-    .stats-bar {
+    .role-box {
+      background: #201c33;
+      border: 2px dashed var(--accent);
+      border-radius: 16px;
+      padding: 28px 18px;
+      margin: 18px 0;
+      min-height: 160px;
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
+      justify-content: center;
       align-items: center;
-      background: #faf3ea;
-      border-radius: 14px;
-      padding: 12px 18px;
-      margin-bottom: 22px;
-      font-weight: 700;
     }
 
-    .timer {
-      font-size: 1.35rem;
-      color: var(--secondary);
+    .role-name {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 8px;
     }
 
-    .timer.warning {
+    .secret-word {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 10px;
+      padding: 8px 16px;
+      background: rgba(242, 204, 143, 0.12);
+      border-radius: 10px;
+    }
+
+    .word-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .timer-display {
+      font-size: 3rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 12px 0;
+    }
+
+    .timer-display.warning {
       color: var(--danger);
       animation: pulse 0.8s infinite;
     }
 
     @keyframes pulse {
       0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.08); }
+      50% { transform: scale(1.06); }
     }
 
-    .word-card {
-      background: #fff9f2;
-      border: 2px dashed var(--primary);
-      border-radius: 18px;
-      min-height: 180px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 24px;
-      margin-bottom: 20px;
-      cursor: pointer;
-      user-select: none;
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 16px 0;
     }
 
-    .word-label {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 8px;
+    .token-btn {
+      background: #373254;
+      color: var(--text);
+      padding: 10px 6px;
+      font-size: 0.9rem;
+      margin-top: 0;
     }
 
-    .word-text {
-      font-size: 2.4rem;
-      font-weight: 800;
-      color: var(--secondary);
-      word-break: break-word;
+    .token-btn span {
+      display: block;
+      font-size: 1.25rem;
+      color: var(--accent);
+      margin-top: 2px;
     }
 
-    .action-grid {
+    .action-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    .sub-actions {
-      display: flex;
       gap: 10px;
-      justify-content: center;
+      margin-top: 10px;
     }
 
-    .sub-actions button {
-      flex: 1;
-      padding: 10px;
-      font-size: 0.9rem;
-    }
-
-    /* 結算頁 */
-    .final-score {
-      font-size: 3.2rem;
-      font-weight: 800;
-      color: var(--primary);
-      margin: 10px 0 18px;
-    }
-
-    .result-list {
+    .summary-list {
       text-align: left;
-      max-height: 220px;
-      overflow-y: auto;
-      background: #faf6f0;
+      background: #201c33;
       border-radius: 12px;
       padding: 14px;
-      margin-bottom: 20px;
-      font-size: 0.95rem;
+      margin: 14px 0;
       line-height: 1.8;
-    }
-
-    .badge-ok {
-      color: var(--success);
-      font-weight: 700;
-      margin-right: 6px;
-    }
-
-    .badge-skip {
-      color: var(--muted);
-      font-weight: 700;
-      margin-right: 6px;
+      font-size: 0.95rem;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🎨 咕咕畫畫</h1>
-    <p class="subtitle">自訂詞庫・隨機抽題・計時計分小工具</p>
+    <h1>填字遊戲</h1>
+    <p class="subtitle">劇本殺題庫版・村長／先知／狼人流程助手</p>
 
     <!-- 1. 設定畫面 -->
     <div id="setupView" class="section active">
       <div class="field">
-        <label for="wordInput">自定義詞彙（一行一個題目）</label>
-        <textarea id="wordInput" placeholder="輸入題目，每行一個詞...">珍珠奶茶
-太陽眼鏡
-貓咪伸懶腰
-烤肉架
-摩天輪
-海豚跳水
-電腦當機
-下雨忘記帶傘
-忍者
-長頸鹿
-露營帳篷
-冰淇淋融化</textarea>
-        <div class="hint" id="wordCountHint">目前共有 12 個詞彙</div>
+        <label for="playerCount">遊玩人數（4～10 人）</label>
+        <select id="playerCount">
+          <option value="4">4 人（1村長 / 1先知 / 1狼人 / 1平民）</option>
+          <option value="5" selected>5 人（1村長 / 1先知 / 1狼人 / 2平民）</option>
+          <option value="6">6 人（1村長 / 1先知 / 1狼人 / 3平民）</option>
+          <option value="7">7 人（1村長 / 1先知 / 2狼人 / 3平民）</option>
+          <option value="8">8 人（1村長 / 1先知 / 2狼人 / 4平民）</option>
+          <option value="9">9 人（1村長 / 1先知 / 2狼人 / 5平民）</option>
+          <option value="10">10 人（1村長 / 1先知 / 2狼人 / 6平民）</option>
+        </select>
       </div>
 
       <div class="field">
-        <label for="timeInput">遊戲倒數時間（秒）</label>
-        <input type="number" id="timeInput" value="90" min="10" max="600" />
+        <label for="timeInput">白天問答時間（秒）</label>
+        <input type="number" id="timeInput" value="240" min="60" max="600" />
       </div>
 
-      <button class="btn-primary" onclick="startGame()">開始抽題遊戲</button>
+      <div class="field">
+        <label for="wordInput">劇本題庫（一行一個劇本名，可直接貼上覆蓋）</label>
+        <textarea id="wordInput">豆大點事物語
+花園與夜鶯
+風禾盡起
+林記涼茶鋪
+病嬌男孩的精分日記
+月下沙利葉
+刀鞘
+告別詩
+竊雲台
+梅芙羅爾號
+宇宙浪漫指南
+漓川怪談簿
+野菩薩
+北國之春
+如果長夜無明
+紅莓花下
+烏骨
+璃火
+未逢春時
+流芳
+九不思議街
+大宴之上
+破九泉
+請君入甕
+大人時代變了
+此時彼刻之人
+悉聽尊便
+金針銀線</textarea>
+        <div class="hint" id="wordCountHint"></div>
+      </div>
+
+      <button class="btn-primary" onclick="startSetup()">🎲 分配身分並開始</button>
     </div>
 
-    <!-- 2. 遊戲畫面 -->
-    <div id="gameView" class="section">
-      <div class="stats-bar">
-        <div>分數：<span id="scoreDisplay">0</span></div>
-        <div class="timer" id="timerDisplay">90s</div>
-        <div>剩餘：<span id="remainDisplay">0</span></div>
+    <!-- 2. 傳手機看身分（夜晚階段） -->
+    <div id="roleView" class="section">
+      <h2 id="playerPrompt">請交給「1 號玩家」</h2>
+      <div class="role-box" id="roleBox">
+        <p style="color: var(--muted);">確認周圍沒人偷看後，點擊下方按鈕查看身分</p>
       </div>
-
-      <div class="word-card" onclick="nextWord(false)" title="點按也可以直接進下一題">
-        <div class="word-label">目前題目（點按卡片可跳下一題）</div>
-        <div class="word-text" id="currentWord">準備中...</div>
-      </div>
-
-      <div class="action-grid">
-        <button class="btn-success" onclick="nextWord(true)">✅ 答對 (+1)</button>
-        <button class="btn-outline" onclick="nextWord(false)">⏭️ 跳過 / 下一題</button>
-      </div>
-
-      <div class="sub-actions">
-        <button class="btn-outline" id="pauseBtn" onclick="togglePause()">⏸️ 暫停計時</button>
-        <button class="btn-outline" onclick="endGame()">🏁 提前結算</button>
-      </div>
+      <button class="btn-primary" id="revealBtn" onclick="revealRole()">👁️ 查看我的身分</button>
+      <button class="btn-outline" id="nextPlayerBtn" style="display:none;" onclick="nextPlayer()">🙈 隱藏並交給下一位</button>
     </div>
 
-    <!-- 3. 結算畫面 -->
+    <!-- 3. 村長選詞 -->
+    <div id="mayorPickView" class="section">
+      <h2>👑 村長秘密選詞</h2>
+      <p class="subtitle">請村長從下列兩個劇本名中，選出本局的「魔法密語」</p>
+      <div class="word-choices" id="wordChoices"></div>
+    </div>
+
+    <!-- 4. 夜晚確認（先知 / 狼人看密語） -->
+    <div id="nightView" class="section">
+      <h2 id="nightTitle">夜晚確認階段</h2>
+      <p class="subtitle" id="nightDesc">請依序將手機傳給所有玩家確認是否看到密語（平民只會看到睡覺畫面）</p>
+      <div class="role-box" id="nightBox">
+        <p style="color: var(--muted);">確認周圍沒人偷看後，點擊查看今晚訊息</p>
+      </div>
+      <button class="btn-primary" id="nightRevealBtn" onclick="revealNightInfo()">🌙 查看今晚訊息</button>
+      <button class="btn-outline" id="nightNextBtn" style="display:none;" onclick="nextNightPlayer()">🙈 隱藏並交給下一位</button>
+    </div>
+
+    <!-- 5. 白天問答倒數 -->
+    <div id="dayView" class="section">
+      <h2>☀️ 白天問答開始！</h2>
+      <p class="subtitle">村長只能用「是非題標記」回答大家的問題</p>
+      <div class="timer-display" id="timerDisplay">04:00</div>
+
+      <div class="token-grid">
+        <button class="token-btn" onclick="addToken('yes')">⭕ 是<span id="tok-yes">0</span></button>
+        <button class="token-btn" onclick="addToken('no')">❌ 否<span id="tok-no">0</span></button>
+        <button class="token-btn" onclick="addToken('maybe')">❓ 可能<span id="tok-maybe">0</span></button>
+        <button class="token-btn" onclick="addToken('close')">🔥 很接近<span id="tok-close">0</span></button>
+        <button class="token-btn" onclick="addToken('far')">🧊 差很遠<span id="tok-far">0</span></button>
+        <button class="token-btn" onclick="addToken('correct')">🎯 猜中了<span id="tok-correct">0</span></button>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-success" onclick="endGame('guess')">🎉 猜中密語！</button>
+        <button class="btn-danger" onclick="endGame('timeout')">⏰ 結束 / 投狼人</button>
+      </div>
+      <button class="btn-outline" id="pauseBtn" onclick="togglePause()">⏸️ 暫停計時</button>
+    </div>
+
+    <!-- 6. 結算畫面 -->
     <div id="resultView" class="section">
-      <h2>🎉 回合結束！</h2>
-      <div class="final-score"><span id="finalScore">0</span> 分</div>
-      <div class="result-list" id="resultList"></div>
-      <div class="action-grid">
-        <button class="btn-primary" onclick="startGame()">再玩一局</button>
-        <button class="btn-outline" onclick="backToSetup()">修改詞庫</button>
-      </div>
+      <h2 id="resultTitle">本局結束</h2>
+      <div class="secret-word" id="finalWord"></div>
+      <p class="subtitle" id="resultHint" style="margin-top: 12px;"></p>
+      <div class="summary-list" id="roleSummary"></div>
+      <button class="btn-primary" onclick="backToSetup()">🔄 再開一局</button>
     </div>
   </div>
 
   <script>
-    let deck = [];
-    let currentIndex = 0;
-    let score = 0;
-    let timeLeft = 90;
+    let roles = [];
+    let playerIndex = 0;
+    let secretWord = "";
+    let candidateWords = [];
+    let timeLeft = 240;
     let timerId = null;
     let isPaused = false;
-    let history = [];
+    let tokens = { yes: 0, no: 0, maybe: 0, close: 0, far: 0, correct: 0 };
 
     const wordInput = document.getElementById("wordInput");
     const wordCountHint = document.getElementById("wordCountHint");
-    const timeInput = document.getElementById("timeInput");
 
-    // 即時更新詞彙數量提示
     function updateWordCount() {
       const list = parseWords();
-      wordCountHint.textContent = `目前共有 ${list.length} 個詞彙`;
+      wordCountHint.textContent = `目前題庫共有 ${list.length} 個劇本名`;
     }
     wordInput.addEventListener("input", updateWordCount);
+    updateWordCount();
 
     function parseWords() {
-      return wordInput.value
-        .split("\n")
-        .map(w => w.trim())
-        .filter(w => w.length > 0);
+      return wordInput.value.split("\n").map(w => w.trim()).filter(Boolean);
     }
 
-    // Fisher-Yates 洗牌演算法（隨機不重複）
     function shuffle(arr) {
       const copy = [...arr];
       for (let i = copy.length - 1; i > 0; i--) {
@@ -362,33 +369,124 @@
       return copy;
     }
 
-    function switchView(viewId) {
+    function switchView(id) {
       document.querySelectorAll(".section").forEach(el => el.classList.remove("active"));
-      document.getElementById(viewId).classList.add("active");
+      document.getElementById(id).classList.add("active");
     }
 
-    function startGame() {
+    function buildRoles(count) {
+      const wolfCount = count >= 7 ? 2 : 1;
+      const list = ["村長", "先知"];
+      for (let i = 0; i < wolfCount; i++) list.push("狼人");
+      while (list.length < count) list.push("平民");
+      return shuffle(list);
+    }
+
+    function startSetup() {
       const words = parseWords();
-      if (words.length === 0) {
-        alert("請至少輸入 1 個詞彙！");
+      if (words.length < 2) {
+        alert("請至少輸入 2 個劇本名作為題庫！");
         return;
       }
 
-      const duration = parseInt(timeInput.value, 10);
-      timeLeft = isNaN(duration) || duration < 10 ? 60 : duration;
+      const count = parseInt(document.getElementById("playerCount").value, 10);
+      roles = buildRoles(count);
+      candidateWords = shuffle(words).slice(0, 2);
+      playerIndex = 0;
 
-      deck = shuffle(words);
-      currentIndex = 0;
-      score = 0;
-      history = [];
+      showRolePass();
+      switchView("roleView");
+    }
+
+    function showRolePass() {
+      document.getElementById("playerPrompt").textContent = `請交給「${playerIndex + 1} 號玩家」`;
+      document.getElementById("roleBox").innerHTML = `<p style="color: var(--muted);">確認周圍沒人偷看後，點擊下方按鈕查看身分</p>`;
+      document.getElementById("revealBtn").style.display = "block";
+      document.getElementById("nextPlayerBtn").style.display = "none";
+    }
+
+    function revealRole() {
+      const role = roles[playerIndex];
+      let desc = "";
+      if (role === "村長") desc = "稍後你會秘密選出本局的「魔法密語」，白天只能回答是非題。";
+      if (role === "先知") desc = "你知道密語是什麼，要暗中引導平民猜中，但別被狼人發現！";
+      if (role === "狼人") desc = "你知道密語是什麼，要誤導平民猜錯；若被猜中，可反殺猜先知。";
+      if (role === "平民") desc = "你不知道密語，請透過問村長是非題，猜出真正的劇本名！";
+
+      document.getElementById("roleBox").innerHTML = `
+        <div class="role-name">${role}</div>
+        <p style="color: var(--muted); font-size: 0.92rem; line-height: 1.5;">${desc}</p>
+      `;
+      document.getElementById("revealBtn").style.display = "none";
+      document.getElementById("nextPlayerBtn").style.display = "block";
+    }
+
+    function nextPlayer() {
+      playerIndex++;
+      if (playerIndex >= roles.length) {
+        openMayorPick();
+      } else {
+        showRolePass();
+      }
+    }
+
+    function openMayorPick() {
+      const box = document.getElementById("wordChoices");
+      box.innerHTML = candidateWords
+        .map(w => `<button class="btn-primary" onclick="selectWord('${w.replace(/'/g, "\\'")}')">選擇：${w}</button>`)
+        .join("");
+      switchView("mayorPickView");
+    }
+
+    function selectWord(word) {
+      secretWord = word;
+      playerIndex = 0;
+      showNightPass();
+      switchView("nightView");
+    }
+
+    function showNightPass() {
+      document.getElementById("nightTitle").textContent = `夜晚確認：請交給「${playerIndex + 1} 號玩家」`;
+      document.getElementById("nightBox").innerHTML = `<p style="color: var(--muted);">確認周圍沒人偷看後，點擊查看今晚訊息</p>`;
+      document.getElementById("nightRevealBtn").style.display = "block";
+      document.getElementById("nightNextBtn").style.display = "none";
+    }
+
+    function revealNightInfo() {
+      const role = roles[playerIndex];
+      if (role === "先知" || role === "狼人" || role === "村長") {
+        document.getElementById("nightBox").innerHTML = `
+          <div style="color: var(--muted); font-size: 0.9rem;">你的身分是 ${role}，本局密語為：</div>
+          <div class="secret-word">${secretWord}</div>
+        `;
+      } else {
+        document.getElementById("nightBox").innerHTML = `
+          <div class="role-name">😴 平安夜</div>
+          <p style="color: var(--muted); font-size: 0.92rem;">你今晚正在熟睡，請按隱藏並交給下一位。</p>
+        `;
+      }
+      document.getElementById("nightRevealBtn").style.display = "none";
+      document.getElementById("nightNextBtn").style.display = "block";
+    }
+
+    function nextNightPlayer() {
+      playerIndex++;
+      if (playerIndex >= roles.length) {
+        startDayPhase();
+      } else {
+        showNightPass();
+      }
+    }
+
+    function startDayPhase() {
+      const dur = parseInt(document.getElementById("timeInput").value, 10);
+      timeLeft = isNaN(dur) || dur < 30 ? 240 : dur;
       isPaused = false;
-
+      tokens = { yes: 0, no: 0, maybe: 0, close: 0, far: 0, correct: 0 };
+      Object.keys(tokens).forEach(k => document.getElementById(`tok-${k}`).textContent = "0");
       document.getElementById("pauseBtn").textContent = "⏸️ 暫停計時";
-      document.getElementById("scoreDisplay").textContent = score;
       updateTimerDisplay();
-      showCurrentWord();
-
-      switchView("gameView");
+      switchView("dayView");
 
       clearInterval(timerId);
       timerId = setInterval(() => {
@@ -396,44 +494,23 @@
           timeLeft--;
           updateTimerDisplay();
           if (timeLeft <= 0) {
-            endGame();
+            endGame("timeout");
           }
         }
       }, 1000);
     }
 
     function updateTimerDisplay() {
+      const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+      const s = String(timeLeft % 60).padStart(2, "0");
       const el = document.getElementById("timerDisplay");
-      el.textContent = `${timeLeft}s`;
-      if (timeLeft <= 10) {
-        el.classList.add("warning");
-      } else {
-        el.classList.remove("warning");
-      }
+      el.textContent = `${m}:${s}`;
+      el.classList.toggle("warning", timeLeft <= 15);
     }
 
-    function showCurrentWord() {
-      if (currentIndex >= deck.length) {
-        endGame();
-        return;
-      }
-      document.getElementById("currentWord").textContent = deck[currentIndex];
-      document.getElementById("remainDisplay").textContent = deck.length - currentIndex;
-    }
-
-    function nextWord(isCorrect) {
-      if (currentIndex >= deck.length) return;
-
-      const word = deck[currentIndex];
-      history.push({ word, correct: isCorrect });
-
-      if (isCorrect) {
-        score++;
-        document.getElementById("scoreDisplay").textContent = score;
-      }
-
-      currentIndex++;
-      showCurrentWord();
+    function addToken(type) {
+      tokens[type]++;
+      document.getElementById(`tok-${type}`).textContent = tokens[type];
     }
 
     function togglePause() {
@@ -441,20 +518,20 @@
       document.getElementById("pauseBtn").textContent = isPaused ? "▶️ 繼續計時" : "⏸️ 暫停計時";
     }
 
-    function endGame() {
+    function endGame(reason) {
       clearInterval(timerId);
-      document.getElementById("finalScore").textContent = score;
-
-      const listEl = document.getElementById("resultList");
-      if (history.length === 0) {
-        listEl.innerHTML = "<div style='color:#8d909b; text-align:center;'>這回合還沒有作答紀錄</div>";
+      document.getElementById("finalWord").textContent = `魔法密語：${secretWord}`;
+      if (reason === "guess") {
+        document.getElementById("resultTitle").textContent = "🎉 猜中密語！";
+        document.getElementById("resultHint").textContent = "狼人現在有一次機會指認誰是「先知」；猜中先知則狼人逆轉獲勝！";
       } else {
-        listEl.innerHTML = history
-          .map(item =>
-            `<div><span class="${item.correct ? "badge-ok" : "badge-skip"}">${item.correct ? "✔ 答對" : "－ 跳過"}</span>${item.word}</div>`
-          )
-          .join("");
+        document.getElementById("resultTitle").textContent = "⏰ 時間到！";
+        document.getElementById("resultHint").textContent = "平民未猜中密語，請所有人立刻投票指認誰是「狼人」；投中狼人則平民獲勝！";
       }
+
+      document.getElementById("roleSummary").innerHTML = roles
+        .map((r, i) => `<div><strong>${i + 1} 號玩家：</strong>${r}</div>`)
+        .join("");
 
       switchView("resultView");
     }
