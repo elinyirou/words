@@ -63,6 +63,7 @@
       color: var(--muted);
       font-size: 0.92rem;
       margin-bottom: 22px;
+      line-height: 1.5;
     }
 
     .section { display: none; }
@@ -79,6 +80,23 @@
       font-size: 0.92rem;
       margin-bottom: 6px;
       color: var(--accent);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
     }
 
     input[type="number"], input[type="text"], select {
@@ -109,6 +127,8 @@
     }
 
     button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.55; cursor: default; transform: none; }
+
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-success { background: var(--success); color: #fff; }
     .btn-danger { background: var(--danger); color: #fff; }
@@ -190,6 +210,50 @@
       margin-top: 10px;
     }
 
+    /* 指認玩家按鈕區 */
+    .suspect-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .suspect-btn {
+      background: #373254;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      padding: 14px 10px;
+      font-size: 1rem;
+      margin-top: 0;
+      border-radius: 12px;
+    }
+
+    .suspect-btn.hit {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .suspect-btn.miss {
+      background: #4b384c;
+      border-color: var(--danger);
+      color: #f4f1de;
+    }
+
+    .verdict-box {
+      background: #201c33;
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
     .summary-list {
       text-align: left;
       background: #201c33;
@@ -198,6 +262,11 @@
       margin: 14px 0;
       line-height: 1.8;
       font-size: 0.95rem;
+      display: none;
+    }
+
+    .summary-list.show {
+      display: block;
     }
   </style>
 </head>
@@ -224,6 +293,13 @@
       <div class="field">
         <label for="timeInput">白天問答時間（秒）</label>
         <input type="number" id="timeInput" value="240" min="60" max="600" />
+      </div>
+
+      <div class="field">
+        <label class="checkbox-row">
+          <input type="checkbox" id="soundToggle" checked />
+          開啟倒數最後 10 秒與時間到音效提醒
+        </label>
       </div>
 
       <button class="btn-primary" onclick="startSetup()">🎲 分配身分並開始</button>
@@ -284,11 +360,16 @@
       <button class="btn-outline" id="pauseBtn" onclick="togglePause()">⏸️ 暫停計時</button>
     </div>
 
-    <!-- 6. 結算畫面 -->
+    <!-- 6. 結算與指認畫面 -->
     <div id="resultView" class="section">
       <h2 id="resultTitle">本局結束</h2>
       <div class="secret-word" id="finalWord"></div>
       <p class="subtitle" id="resultHint" style="margin-top: 12px;"></p>
+
+      <div class="suspect-grid" id="suspectGrid"></div>
+      <div class="verdict-box" id="verdictBox">請點選上方玩家按鈕進行指認，揭曉該玩家身分</div>
+
+      <button class="btn-outline" id="revealAllBtn" onclick="toggleRevealAll()">👀 揭曉所有玩家身分</button>
       <div class="summary-list" id="roleSummary"></div>
       <button class="btn-primary" onclick="backToSetup()">🔄 再開一局</button>
     </div>
@@ -308,10 +389,63 @@
     let roles = [];
     let playerIndex = 0;
     let secretWord = "";
+    let currentEndReason = "";
     let timeLeft = 240;
     let timerId = null;
     let isPaused = false;
     let tokens = { yes: 0, no: 0, maybe: 0, close: 0, far: 0, correct: 0 };
+    let audioCtx = null;
+
+    const soundToggle = document.getElementById("soundToggle");
+
+    // 初始化／解鎖瀏覽器音效（避免手機瀏覽器封鎖自動播放）
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    // 播放單音
+    function playTone(freq, startTime, duration, volume = 0.25, type = "sine") {
+      if (!audioCtx || !soundToggle.checked) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.02);
+    }
+
+    // 最後 10 秒倒數提示音
+    function playTickSound() {
+      if (!audioCtx || !soundToggle.checked) return;
+      const now = audioCtx.currentTime;
+      playTone(880, now, 0.12, 0.18, "triangle");
+    }
+
+    // 時間到提醒音（叮-叮-咚）
+    function playTimeUpSound() {
+      if (!audioCtx || !soundToggle.checked) return;
+      const now = audioCtx.currentTime;
+      playTone(659.25, now, 0.18, 0.28, "triangle");        // E5
+      playTone(783.99, now + 0.2, 0.18, 0.28, "triangle");  // G5
+      playTone(1046.5, now + 0.4, 0.45, 0.32, "sine");      // C6
+    }
 
     function shuffle(arr) {
       const copy = [...arr];
@@ -336,6 +470,7 @@
     }
 
     function startSetup() {
+      unlockAudio();
       const count = parseInt(document.getElementById("playerCount").value, 10);
       roles = buildRoles(count);
       playerIndex = 0;
@@ -428,6 +563,7 @@
     }
 
     function startDayPhase() {
+      unlockAudio();
       const dur = parseInt(document.getElementById("timeInput").value, 10);
       timeLeft = isNaN(dur) || dur < 30 ? 240 : dur;
       isPaused = false;
@@ -442,7 +578,13 @@
         if (!isPaused) {
           timeLeft--;
           updateTimerDisplay();
+
+          if (timeLeft > 0 && timeLeft <= 10) {
+            playTickSound();
+          }
+
           if (timeLeft <= 0) {
+            playTimeUpSound();
             endGame("timeout");
           }
         }
@@ -454,7 +596,7 @@
       const s = String(timeLeft % 60).padStart(2, "0");
       const el = document.getElementById("timerDisplay");
       el.textContent = `${m}:${s}`;
-      el.classList.toggle("warning", timeLeft <= 15);
+      el.classList.toggle("warning", timeLeft <= 10);
     }
 
     function addToken(type) {
@@ -469,20 +611,68 @@
 
     function endGame(reason) {
       clearInterval(timerId);
+      currentEndReason = reason;
       document.getElementById("finalWord").textContent = `魔法密語：${secretWord}`;
+
       if (reason === "guess") {
-        document.getElementById("resultTitle").textContent = "🎉 猜中密語！";
-        document.getElementById("resultHint").textContent = "狼人現在有一次機會指認誰是「先知」；猜中先知則狼人逆轉獲勝！";
+        document.getElementById("resultTitle").textContent = "🎉 猜中密語！狼人反殺回合";
+        document.getElementById("resultHint").textContent = "狼人現在有一次機會指認誰是「先知」，請點按下方玩家按鈕揭曉身分：";
       } else {
-        document.getElementById("resultTitle").textContent = "⏰ 時間到！";
-        document.getElementById("resultHint").textContent = "平民未猜中密語，請所有人立刻投票指認誰是「狼人」；投中狼人則平民獲勝！";
+        document.getElementById("resultTitle").textContent = "⏰ 時間到！全民投票找狼人";
+        document.getElementById("resultHint").textContent = "平民未猜中密語，請大家投票指認誰是「狼人」，並點按下方玩家按鈕揭曉身分：";
       }
 
-      document.getElementById("roleSummary").innerHTML = roles
-        .map((r, i) => `<div><strong>${i + 1} 號玩家：</strong>${r}</div>`)
+      // 產生指認玩家按鈕（預設不顯示任何身分）
+      const grid = document.getElementById("suspectGrid");
+      grid.innerHTML = roles
+        .map((_, i) => `<button class="suspect-btn" id="suspect-${i}" onclick="accusePlayer(${i})">指認 ${i + 1} 號玩家</button>`)
         .join("");
 
+      document.getElementById("verdictBox").textContent = "請點選上方玩家按鈕進行指認，揭曉該玩家身分";
+
+      // 準備全部身分清單，但預設隱藏
+      const summary = document.getElementById("roleSummary");
+      summary.innerHTML = roles
+        .map((r, i) => `<div><strong>${i + 1} 號玩家：</strong>${r}</div>`)
+        .join("");
+      summary.classList.remove("show");
+      document.getElementById("revealAllBtn").textContent = "👀 揭曉所有玩家身分";
+
       switchView("resultView");
+    }
+
+    function accusePlayer(index) {
+      const role = roles[index];
+      const btn = document.getElementById(`suspect-${index}`);
+      const verdictBox = document.getElementById("verdictBox");
+
+      btn.textContent = `${index + 1} 號：${role}`;
+      btn.disabled = true;
+
+      if (currentEndReason === "guess") {
+        if (role === "先知") {
+          btn.classList.add("hit");
+          verdictBox.innerHTML = `🎯 ${index + 1} 號玩家是「先知」！<br>狼人反殺成功，狼人陣營獲勝！`;
+        } else {
+          btn.classList.add("miss");
+          verdictBox.innerHTML = `❌ ${index + 1} 號玩家是「${role}」，不是先知！`;
+        }
+      } else {
+        if (role === "狼人") {
+          btn.classList.add("hit");
+          verdictBox.innerHTML = `🎯 ${index + 1} 號玩家是「狼人」！<br>投票命中，平民陣營獲勝！`;
+        } else {
+          btn.classList.add("miss");
+          verdictBox.innerHTML = `❌ ${index + 1} 號玩家是「${role}」，不是狼人！`;
+        }
+      }
+    }
+
+    function toggleRevealAll() {
+      const summary = document.getElementById("roleSummary");
+      const btn = document.getElementById("revealAllBtn");
+      const isShowing = summary.classList.toggle("show");
+      btn.textContent = isShowing ? "🙈 隱藏所有玩家身分" : "👀 揭曉所有玩家身分";
     }
 
     function backToSetup() {
