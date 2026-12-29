@@ -81,27 +81,19 @@
       color: var(--accent);
     }
 
-    input[type="number"], textarea, select {
+    input[type="number"], input[type="text"], select {
       width: 100%;
       border: 1.5px solid var(--border);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px 14px;
       font-size: 1rem;
       color: var(--text);
       background: #201c33;
       outline: none;
     }
 
-    textarea {
-      height: 130px;
-      resize: vertical;
-      line-height: 1.5;
-    }
-
-    .hint {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 4px;
+    input[type="text"]:focus, input[type="number"]:focus, select:focus {
+      border-color: var(--accent);
     }
 
     button {
@@ -149,13 +141,7 @@
       padding: 8px 16px;
       background: rgba(242, 204, 143, 0.12);
       border-radius: 10px;
-    }
-
-    .word-choices {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin: 16px 0;
+      word-break: break-word;
     }
 
     .timer-display {
@@ -218,7 +204,7 @@
 <body>
   <div class="container">
     <h1>填字遊戲</h1>
-    <p class="subtitle">劇本殺題庫版・村長／先知／狼人流程助手</p>
+    <p class="subtitle">村長自訂題目・先知／狼人流程助手</p>
 
     <!-- 1. 設定畫面 -->
     <div id="setupView" class="section active">
@@ -240,43 +226,10 @@
         <input type="number" id="timeInput" value="240" min="60" max="600" />
       </div>
 
-      <div class="field">
-        <label for="wordInput">劇本題庫（一行一個劇本名，可直接貼上覆蓋）</label>
-        <textarea id="wordInput">豆大點事物語
-花園與夜鶯
-風禾盡起
-林記涼茶鋪
-病嬌男孩的精分日記
-月下沙利葉
-刀鞘
-告別詩
-竊雲台
-梅芙羅爾號
-宇宙浪漫指南
-漓川怪談簿
-野菩薩
-北國之春
-如果長夜無明
-紅莓花下
-烏骨
-璃火
-未逢春時
-流芳
-九不思議街
-大宴之上
-破九泉
-請君入甕
-大人時代變了
-此時彼刻之人
-悉聽尊便
-金針銀線</textarea>
-        <div class="hint" id="wordCountHint"></div>
-      </div>
-
       <button class="btn-primary" onclick="startSetup()">🎲 分配身分並開始</button>
     </div>
 
-    <!-- 2. 傳手機看身分（夜晚階段） -->
+    <!-- 2. 傳手機看身分 -->
     <div id="roleView" class="section">
       <h2 id="playerPrompt">請交給「1 號玩家」</h2>
       <div class="role-box" id="roleBox">
@@ -286,17 +239,22 @@
       <button class="btn-outline" id="nextPlayerBtn" style="display:none;" onclick="nextPlayer()">🙈 隱藏並交給下一位</button>
     </div>
 
-    <!-- 3. 村長選詞 -->
+    <!-- 3. 村長自訂題目 -->
     <div id="mayorPickView" class="section">
-      <h2>👑 村長秘密選詞</h2>
-      <p class="subtitle">請村長從下列兩個劇本名中，選出本局的「魔法密語」</p>
-      <div class="word-choices" id="wordChoices"></div>
+      <h2>👑 村長秘密設定題目</h2>
+      <p class="subtitle">請將手機交給「村長」，輸入本局的魔法密語（劇本名或任何詞彙皆可）</p>
+      <div class="field">
+        <label for="customWordInput">魔法密語</label>
+        <input type="text" id="customWordInput" placeholder="例如：如果長夜無明" autocomplete="off" />
+      </div>
+      <button class="btn-primary" onclick="confirmCustomWord()">✅ 鎖定題目並進入夜晚</button>
+      <button class="btn-outline" onclick="fillRandomExample()">💡 隨機幫我填一個</button>
     </div>
 
     <!-- 4. 夜晚確認（先知 / 狼人看密語） -->
     <div id="nightView" class="section">
       <h2 id="nightTitle">夜晚確認階段</h2>
-      <p class="subtitle" id="nightDesc">請依序將手機傳給所有玩家確認是否看到密語（平民只會看到睡覺畫面）</p>
+      <p class="subtitle">請依序將手機傳給所有玩家確認今晚訊息（平民只會看到熟睡畫面）</p>
       <div class="role-box" id="nightBox">
         <p style="color: var(--muted);">確認周圍沒人偷看後，點擊查看今晚訊息</p>
       </div>
@@ -337,28 +295,23 @@
   </div>
 
   <script>
+    const sampleScripts = [
+      "豆大點事物語", "花園與夜鶯", "風禾盡起", "林記涼茶鋪", "病嬌男孩的精分日記",
+      "月下沙利葉", "刀鞘", "告別詩",
+      "竊雲台", "梅芙羅爾號", "宇宙浪漫指南", "漓川怪談簿",
+      "野菩薩", "北國之春", "如果長夜無明", "紅莓花下",
+      "烏骨", "璃火", "未逢春時", "流芳",
+      "九不思議街", "大宴之上", "破九泉", "請君入甕",
+      "大人時代變了", "此時彼刻之人", "悉聽尊便", "金針銀線"
+    ];
+
     let roles = [];
     let playerIndex = 0;
     let secretWord = "";
-    let candidateWords = [];
     let timeLeft = 240;
     let timerId = null;
     let isPaused = false;
     let tokens = { yes: 0, no: 0, maybe: 0, close: 0, far: 0, correct: 0 };
-
-    const wordInput = document.getElementById("wordInput");
-    const wordCountHint = document.getElementById("wordCountHint");
-
-    function updateWordCount() {
-      const list = parseWords();
-      wordCountHint.textContent = `目前題庫共有 ${list.length} 個劇本名`;
-    }
-    wordInput.addEventListener("input", updateWordCount);
-    updateWordCount();
-
-    function parseWords() {
-      return wordInput.value.split("\n").map(w => w.trim()).filter(Boolean);
-    }
 
     function shuffle(arr) {
       const copy = [...arr];
@@ -383,17 +336,10 @@
     }
 
     function startSetup() {
-      const words = parseWords();
-      if (words.length < 2) {
-        alert("請至少輸入 2 個劇本名作為題庫！");
-        return;
-      }
-
       const count = parseInt(document.getElementById("playerCount").value, 10);
       roles = buildRoles(count);
-      candidateWords = shuffle(words).slice(0, 2);
       playerIndex = 0;
-
+      secretWord = "";
       showRolePass();
       switchView("roleView");
     }
@@ -408,10 +354,10 @@
     function revealRole() {
       const role = roles[playerIndex];
       let desc = "";
-      if (role === "村長") desc = "稍後你會秘密選出本局的「魔法密語」，白天只能回答是非題。";
+      if (role === "村長") desc = "稍後由你秘密輸入本局的「魔法密語」，白天只能回答是非題。";
       if (role === "先知") desc = "你知道密語是什麼，要暗中引導平民猜中，但別被狼人發現！";
       if (role === "狼人") desc = "你知道密語是什麼，要誤導平民猜錯；若被猜中，可反殺猜先知。";
-      if (role === "平民") desc = "你不知道密語，請透過問村長是非題，猜出真正的劇本名！";
+      if (role === "平民") desc = "你不知道密語，請透過問村長是非題，猜出真正的答案！";
 
       document.getElementById("roleBox").innerHTML = `
         <div class="role-name">${role}</div>
@@ -424,22 +370,25 @@
     function nextPlayer() {
       playerIndex++;
       if (playerIndex >= roles.length) {
-        openMayorPick();
+        document.getElementById("customWordInput").value = "";
+        switchView("mayorPickView");
       } else {
         showRolePass();
       }
     }
 
-    function openMayorPick() {
-      const box = document.getElementById("wordChoices");
-      box.innerHTML = candidateWords
-        .map(w => `<button class="btn-primary" onclick="selectWord('${w.replace(/'/g, "\\'")}')">選擇：${w}</button>`)
-        .join("");
-      switchView("mayorPickView");
+    function fillRandomExample() {
+      const pick = sampleScripts[Math.floor(Math.random() * sampleScripts.length)];
+      document.getElementById("customWordInput").value = pick;
     }
 
-    function selectWord(word) {
-      secretWord = word;
+    function confirmCustomWord() {
+      const val = document.getElementById("customWordInput").value.trim();
+      if (!val) {
+        alert("請村長先輸入一個魔法密語喔！");
+        return;
+      }
+      secretWord = val;
       playerIndex = 0;
       showNightPass();
       switchView("nightView");
